@@ -8,6 +8,7 @@
  */
 
 import type { AppConfig } from "./config.ts";
+import { providerRequest } from "./provider-request.ts";
 
 export interface Embedder {
   readonly model: string;
@@ -135,22 +136,19 @@ interface EmbeddingResponse {
 }
 
 async function embedWithOpenAi(texts: readonly string[], config: AppConfig): Promise<number[][]> {
-  const response = await fetch(`${config.apiBaseUrl}/embeddings`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${config.apiKey}`,
+  const response = await providerRequest(
+    `${config.apiBaseUrl}/embeddings`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({ model: config.embeddingModel, input: texts }),
     },
-    body: JSON.stringify({ model: config.embeddingModel, input: texts }),
-    signal: AbortSignal.timeout(config.requestTimeoutMs),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(
-      `Embedding request failed with HTTP ${String(response.status)}: ${detail.slice(0, 400)}`,
-    );
-  }
+    config.requestTimeoutMs,
+    "OpenAI-compatible embeddings",
+  );
 
   const body = (await response.json()) as EmbeddingResponse;
   const vectors = body.data?.map((entry) => entry.embedding);
@@ -208,7 +206,7 @@ async function embedWithGemini(
 ): Promise<number[][]> {
   const baseUrl = config.geminiEmbeddingBaseUrl.replace(/\/+$/, "");
   const model = config.embeddingModel.replace(/^models\//, "");
-  const response = await fetch(
+  const response = await providerRequest(
     `${baseUrl}/models/${encodeURIComponent(model)}:batchEmbedContents`,
     {
       method: "POST",
@@ -223,15 +221,10 @@ async function embedWithGemini(
           taskType,
         })),
       }),
-      signal: AbortSignal.timeout(config.requestTimeoutMs),
     },
+    config.requestTimeoutMs,
+    "Gemini embeddings",
   );
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(
-      `Gemini embedding request failed with HTTP ${String(response.status)}: ${detail.slice(0, 400)}`,
-    );
-  }
   return parseGeminiVectors(await response.json(), texts.length);
 }
 

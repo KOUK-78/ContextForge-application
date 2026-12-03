@@ -1,10 +1,11 @@
 /**
- * Temperature is 0. OpenAI gets a fixed seed; Gemini rejects that field on its
- * OpenAI-compatible endpoint, so Gemini requests omit it.
+ * Temperature is 0. OpenAI-compatible providers get a fixed seed except
+ * Gemini, whose chat endpoint rejects it.
  */
 
 import type { AppConfig } from "./config.ts";
 import { tokenise } from "./embed.ts";
+import { providerRequest } from "./provider-request.ts";
 import type { ScoredChunk, TokenUsage } from "./types.ts";
 
 export interface Generation {
@@ -46,32 +47,30 @@ async function generateWithOpenAi(
   contexts: readonly ScoredChunk[],
   config: AppConfig,
 ): Promise<Generation> {
-  const response = await fetch(`${config.apiBaseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${config.apiKey}`,
+  const provider = config.apiBaseUrl.startsWith("https://api.groq.com/") ? "Groq" : config.provider;
+  const response = await providerRequest(
+    `${config.apiBaseUrl}/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.generationModel,
+        temperature: 0,
+        ...(config.provider === "gemini" ? {} : { seed: 42 }),
+        // Only when set: models that do not reason reject the parameter.
+        ...(config.reasoningEffort === null ? {} : { reasoning_effort: config.reasoningEffort }),
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: buildUserPrompt(question, contexts) },
+        ],
+      }),
     },
-    body: JSON.stringify({
-      model: config.generationModel,
-      temperature: 0,
-      ...(config.provider === "gemini" ? {} : { seed: 42 }),
-      // Only when set: models that do not reason reject the parameter.
-      ...(config.reasoningEffort === null ? {} : { reasoning_effort: config.reasoningEffort }),
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildUserPrompt(question, contexts) },
-      ],
-    }),
-    signal: AbortSignal.timeout(config.requestTimeoutMs),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(
-      `Generation request failed with HTTP ${String(response.status)}: ${detail.slice(0, 400)}`,
-    );
-  }
+    config.requestTimeoutMs,
+    `${provider} answer generation`,
+  );
 
   const body = (await response.json()) as ChatResponse;
   const content = body.choices?.[0]?.message?.content;

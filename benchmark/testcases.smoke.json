@@ -1,0 +1,29 @@
+{
+    "dataset_version":  1,
+    "generated_at":  "2026-09-28T06:58:50Z",
+    "generator":  {
+                      "tool":  "ragas, reviewed and edited by hand",
+                      "version":  "0.4.3",
+                      "model":  "qwen3:14b"
+                  },
+    "cases":  [
+                  {
+                      "id":  "tc-001",
+                      "question":  "how long does it take to verify identity with support if you lose both the authenticator and recovery codes?",
+                      "ground_truth":  "losing both the authenticator and the recovery codes means identity verification with support, which takes up to 5 business days.",
+                      "reference_context_ids":  [
+                                                    "account-and-login.md"
+                                                ],
+                      "hops":  "single"
+                  },
+                  {
+                      "id":  "tc-002",
+                      "question":  "What payment terms do approved business accounts get?",
+                      "ground_truth":  "Net 30 payment terms.",
+                      "reference_context_ids":  [
+                                                    "bulk-and-business-orders.md"
+                                                ],
+                      "hops":  "single"
+                  }
+              ]
+}

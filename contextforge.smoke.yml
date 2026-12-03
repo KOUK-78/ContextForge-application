@@ -1,0 +1,50 @@
+version: 1
+
+app:
+  compose_file: sample-rag-app/docker-compose.eval.yml
+  service: rag-app
+  port: 18000
+  health_path: /health
+  query_path: /query
+  startup_timeout: 300
+  query_timeout: 180
+  env_passthrough:
+    - PROVIDER
+    - OPENAI_API_KEY
+    - OPENAI_BASE_URL
+    - GENERATION_MODEL
+    - GEMINI_API_KEY
+    - EMBEDDING_MODEL
+    - REASONING_EFFORT
+
+dataset:
+  path: benchmark/testcases.smoke.json
+  source_docs: sample-rag-app/docs/knowledge-base
+  size: 2
+
+evaluation:
+  metrics: [context_precision, context_recall, faithfulness, answer_relevancy]
+  judge:
+    provider: openai
+    model: liquid/lfm-3-1.7b:free
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    temperature: 0
+    seed: null
+  embeddings:
+    provider: gemini
+    model: gemini-embedding-001
+    api_key_env: GEMINI_API_KEY
+  runs: 1
+  concurrency: 2
+
+thresholds:
+  mean_drop:
+    context_precision: 0.05
+    context_recall: 0.05
+    faithfulness: 0.05
+    answer_relevancy: 0.05
+  absolute_floor:
+    faithfulness: 0.70
+  case_drop: 0.30
+  max_regressed_cases: 3
