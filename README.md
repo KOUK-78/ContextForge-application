@@ -23,3 +23,7 @@ node pipeline/packages/cli/dist/bin.js validate --config /path/to/ContextForge-a
 ```
 
 For the local GitHub App demo, configure the service checkout's `.env` with this repository name and its absolute local path. See the service repository README for the full setup.
+
+## ContextForge webhook smoke test
+
+This documentation-only change exercises the ContextForge pull request webhook and evaluation check.
