@@ -26,9 +26,9 @@ evaluation:
   metrics: [faithfulness, context_recall]
   judge:
     provider: openai
-    model: liquid/lfm-3-1.7b:free
-    base_url: https://openrouter.ai/api/v1
-    api_key_env: OPENROUTER_API_KEY
+    model: openai/gpt-oss-20b
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
     temperature: 0
     seed: null
   embeddings:
