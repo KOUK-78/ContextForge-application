@@ -1,0 +1,57 @@
+﻿name: ContextForge evaluation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      PROVIDER: openai
+      OPENAI_BASE_URL: https://openrouter.ai/api/v1
+      GENERATION_MODEL: amazon/nova-micro-v1
+      EMBEDDING_MODEL: gemini-embedding-001
+    steps:
+      - name: Check out application branch
+        uses: actions/checkout@v4
+        with:
+          ref: demo-poor-retrieval
+          path: application
+          fetch-depth: 0
+      - name: Check out ContextForge
+        uses: actions/checkout@v4
+        with:
+          repository: JayanthM18/Contextforge-service
+          ref: 025c923613b2c910be41014577d6d56f11e3db57
+          path: contextforge
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build ContextForge
+        working-directory: contextforge
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Evaluate branch against main
+        working-directory: application
+        shell: bash
+        run: |
+          test -n "$GEMINI_API_KEY" && test -n "$OPENROUTER_API_KEY" || { echo 'Configure GEMINI_API_KEY and OPENROUTER_API_KEY repository secrets.'; exit 2; }
+          export OPENAI_API_KEY="$OPENROUTER_API_KEY"
+          git fetch origin main
+          base=$(git merge-base HEAD origin/main)
+          node ../contextforge/pipeline/packages/cli/dist/bin.js run --config contextforge.yml --candidate HEAD --baseline "$base" --output "$RUNNER_TEMP/contextforge-results"
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextforge-evaluation
+          path: ${{ runner.temp }}/contextforge-results/
+          if-no-files-found: warn
